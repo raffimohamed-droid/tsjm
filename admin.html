@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Masjid LED Admin</title>
+  <style>
+    :root {
+      --bg: #061423;
+      --card: #0c2238;
+      --gold: #d9b55c;
+      --blue: #5bc8ff;
+      --text: #eef3f8;
+      --muted: #9eb3c7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Noto Sans Tamil", system-ui, sans-serif;
+      padding: 16px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 1.35rem;
+      color: var(--gold);
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    .sub {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(217, 181, 92, 0.4);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      font-size: 0.9rem;
+      color: var(--blue);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 10px;
+    }
+    .row-3 {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .head { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+    label { font-size: 0.92rem; font-weight: 600; }
+    input, textarea, select {
+      width: 100%;
+      background: #061423;
+      border: 1px solid rgba(130, 175, 210, 0.45);
+      border-radius: 8px;
+      color: #fff;
+      padding: 9px 10px;
+      font-size: 1rem;
+      font-family: inherit;
+    }
+    textarea { min-height: 76px; resize: vertical; }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .checkbox-row input { width: auto; }
+    button {
+      width: 100%;
+      background: var(--gold);
+      color: #061423;
+      border: none;
+      border-radius: 10px;
+      padding: 13px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; }
+    #status {
+      text-align: center;
+      margin-top: 12px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      min-height: 22px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Masjid LED Admin Panel</h1>
+  <div class="sub">திப்பு சுல்தான் ஜாமியா மஸ்ஜித், ஆத்தூர் (சேலம்)</div>
+
+  <div class="card">
+    <h2>Admin PIN</h2>
+    <input type="password" id="pinInput" placeholder="Enter your PIN to save changes" />
+  </div>
+
+  <div class="card">
+    <h2>Five Daily Prayers &amp; Jum'ah</h2>
+    <div class="row-3 head"><div></div><div>AZAN</div><div>IQAMAH</div></div>
+    <div id="prayerFields"></div>
+  </div>
+
+  <div class="card">
+    <h2>Other Timings</h2>
+    <div class="row-2 head"><div></div><div>TIME</div></div>
+    <div id="otherFields"></div>
+  </div>
+
+  <div class="card">
+    <h2>Announcement &amp; Settings</h2>
+    <textarea id="announcementInput" placeholder="Announcement text..."></textarea>
+    <label class="checkbox-row">
+      <input type="checkbox" id="scrollToggle" />
+      Scroll announcement across screen
+    </label>
+    <div class="row-2" style="margin-top:12px;">
+      <label for="hijriOffset">Hijri Day Offset</label>
+      <select id="hijriOffset">
+        <option value="-2">-2 days</option>
+        <option value="-1">-1 day</option>
+        <option value="0">0 (Auto)</option>
+        <option value="1">+1 day</option>
+        <option value="2">+2 days</option>
+      </select>
+    </div>
+    <label for="footerInput" style="display:block; margin:10px 0 4px;">Footer Text (Tamil)</label>
+    <input type="text" id="footerInput" />
+  </div>
+
+  <button id="saveBtn">Save Updates to LED Wall</button>
+  <div id="status"></div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyz0kl9jDbZpSBAB5PnteZ2SYnaDMTfYtkzCnteC-m3obJpzrJuCF3Sr13FQAS3iB16jw/exec";
+
+    const PRAYERS = [
+      { key: "FAJR", label: "FAJR (ஃபஜ்ர்)" },
+      { key: "ZUHAR", label: "ZUHAR (லுஹர்)" },
+      { key: "ASR", label: "ASR (அஸ்ர்)" },
+      { key: "MAGRIB", label: "MAGRIB (மக்ரிப்)" },
+      { key: "ISHA", label: "ISHA' (இஷா)" },
+      { key: "JUMAH", label: "JUM'AH (ஜும்ஆ)" }
+    ];
+
+    const OTHERS = [
+      { key: "TULU", label: "TULU' start" },
+      { key: "ZAWAL", label: "ZAWAL end" },
+      { key: "GURUB", label: "GURUB end" },
+      { key: "SAHR", label: "SAHR" },
+      { key: "IFTAR", label: "IFTAR" },
+      { key: "TOMORROW", label: "TOMORROW" }
+    ];
+
+    const prayerFields = document.getElementById("prayerFields");
+    PRAYERS.forEach(p => {
+      prayerFields.innerHTML += `
+        <div class="row-3">
+          <label>${p.label}</label>
+          <input type="text" id="${p.key}_azan" placeholder="6:10" />
+          <input type="text" id="${p.key}_iqamah" placeholder="6:15" />
+        </div>`;
+    });
+
+    const otherFields = document.getElementById("otherFields");
+    OTHERS.forEach(o => {
+      otherFields.innerHTML += `
+        <div class="row-2">
+          <label>${o.label}</label>
+          <input type="text" id="${o.key}_time" placeholder="6:00" />
+        </div>`;
+    });
+
+    const statusEl = document.getElementById("status");
+
+    async function loadCurrent() {
+      statusEl.textContent = "Loading current timings...";
+      statusEl.style.color = "#9eb3c7";
+      try {
+        const res = await fetch(SCRIPT_URL + "?t=" + Date.now());
+        const data = await res.json();
+
+        PRAYERS.forEach(p => {
+          if (data[p.key]) {
+            document.getElementById(`${p.key}_azan`).value = data[p.key].azan || "";
+            document.getElementById(`${p.key}_iqamah`).value = data[p.key].iqamah || "";
+          }
+        });
+        OTHERS.forEach(o => {
+          if (data[o.key]) {
+            document.getElementById(`${o.key}_time`).value = data[o.key].azan || "";
+          }
+        });
+        if (data.ANNOUNCEMENT) document.getElementById("announcementInput").value = data.ANNOUNCEMENT.azan || "";
+        if (data.SCROLL) document.getElementById("scrollToggle").checked = String(data.SCROLL.azan).toUpperCase() === "TRUE";
+        if (data.HIJRI_OFFSET) document.getElementById("hijriOffset").value = data.HIJRI_OFFSET.azan || "0";
+        if (data.FOOTER) document.getElementById("footerInput").value = data.FOOTER.azan || "";
+
+        statusEl.textContent = "Loaded latest timings.";
+        statusEl.style.color = "#49e88a";
+      } catch (e) {
+        statusEl.textContent = "Could not load timings. Check your Web App URL.";
+        statusEl.style.color = "#ff5c4d";
+      }
+    }
+
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      const pin = document.getElementById("pinInput").value.trim();
+      if (!pin) {
+        statusEl.textContent = "Please enter the Admin PIN.";
+        statusEl.style.color = "#ffbe3b";
+        return;
+      }
+
+      const updates = {};
+      PRAYERS.forEach(p => {
+        updates[p.key] = {
+          azan: document.getElementById(`${p.key}_azan`).value.trim(),
+          iqamah: document.getElementById(`${p.key}_iqamah`).value.trim()
+        };
+      });
+      OTHERS.forEach(o => {
+        updates[o.key] = {
+          azan: document.getElementById(`${o.key}_time`).value.trim()
+        };
+      });
+      updates.ANNOUNCEMENT = { azan: document.getElementById("announcementInput").value.trim() };
+      updates.SCROLL = { azan: document.getElementById("scrollToggle").checked ? "TRUE" : "FALSE" };
+      updates.HIJRI_OFFSET = { azan: document.getElementById("hijriOffset").value };
+      updates.FOOTER = { azan: document.getElementById("footerInput").value.trim() };
+
+      const btn = document.getElementById("saveBtn");
+      btn.disabled = true;
+      statusEl.textContent = "Saving...";
+      statusEl.style.color = "#9eb3c7";
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ pin, updates })
+        });
+        const result = await res.json();
+        if (result.ok) {
+          statusEl.textContent = "Saved! The LED wall will update within 60 seconds.";
+          statusEl.style.color = "#49e88a";
+        } else {
+          statusEl.textContent = result.error || "Save failed.";
+          statusEl.style.color = "#ff5c4d";
+        }
+      } catch (e) {
+        statusEl.textContent = "Network error while saving.";
+        statusEl.style.color = "#ff5c4d";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    loadCurrent();
+  </script>
+</body>
+</html>

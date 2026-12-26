@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thippu Sulthan Jamia Masjid - LED Display</title>
+<style>
+:root{--gold:#d9b55c;--line:rgba(217,181,92,.45);--blue:#5bc8ff;--green:#49e88a;--amber:#ffbe3b;--red:#ff5c4d;--white:#f4f7fb}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--white);font-family:"Segoe UI","Noto Sans Tamil",system-ui,sans-serif;font-weight:700}
+/* Fixed 1000x600 (5:3) canvas, scaled to any resolution */
+.screen{position:absolute;left:50%;top:50%;width:1000px;height:600px;background:#061423;transform:translate(-50%,-50%) scale(var(--fit,1));padding:6px 8px;display:grid;grid-template-rows:40px 70px 46px minmax(0,1fr) 40px 32px;grid-template-columns:100%;gap:6px}
+.box{border:2px solid var(--gold);border-radius:10px;background:#0b2036;display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;white-space:nowrap}
+.top{display:flex;align-items:center;justify-content:space-between;padding:0 6px}
+.top svg{width:36px;height:36px}
+.bismillah{font-size:32px;color:var(--gold);font-family:"Traditional Arabic","Amiri",serif;line-height:1.1}
+.status,.tables{display:grid;gap:8px;min-height:0}
+.status{grid-template-columns:1fr 1.05fr 1fr}
+.date{font-size:30px;color:var(--gold)}
+.mono,.pill{font-family:Consolas,"Courier New",monospace;font-weight:800}
+.clock{font-size:58px}.clock small{font-size:28px;margin-left:8px}
+.count{gap:18px;font-size:18px;color:var(--gold)}
+#countdownPrayer{font-size:28px;color:var(--white)}#countdownTime{font-size:40px;color:var(--green);animation:blink 1s ease-in-out infinite}
+@keyframes blink{50%{opacity:.2}}
+.tables{grid-template-columns:1.2fr 1fr}
+.card{border:2px solid #365a78;border-radius:10px;padding:3px 6px;display:grid;grid-template-rows:28px repeat(6,minmax(0,1fr));min-height:0}
+.row{display:grid;align-items:center;gap:6px;padding:0 4px;border-radius:8px;min-height:0;white-space:nowrap;line-height:1.1}
+.left{grid-template-columns:1.15fr 1fr 1fr .95fr}.right{grid-template-columns:1.35fr 1fr 1fr}
+.head{font-size:17px;text-align:center}
+.en{font-size:24px}.en small{font-size:14px;color:var(--gold);margin-left:4px}
+.ta{font-size:22px;color:var(--gold);text-align:right}
+.pill{font-size:36px;text-align:center;background:#030c16;border-radius:8px}
+.next{background:#5a4300;box-shadow:inset 0 0 0 3px var(--gold)}
+.led-blue{color:var(--blue)}.led-green{color:var(--green)}.led-amber{color:var(--amber)}.led-red{color:var(--red)}.led-white{color:var(--white)}
+.info{justify-content:flex-start;padding:0 8px}
+.viewport{flex:1;overflow:hidden}
+#track{display:flex;width:max-content;animation:scroll 35s linear infinite}
+.copy{display:flex;gap:14px;padding-right:72px;font-size:24px;color:var(--green)}
+.ayah{color:#f4e5bd}.ref{font-size:18px;color:var(--gold);align-self:center}
+@keyframes scroll{to{transform:translateX(-50%)}}
+#offline{display:none;color:var(--red);font-size:14px;margin-left:8px}
+.footer{font-size:22px;color:var(--gold);border-color:var(--line)}
+#fullscreenBtn{position:fixed;top:8px;right:8px;z-index:20;background:#0c2238;border:1px solid var(--line);color:var(--gold);border-radius:8px;padding:7px 11px;cursor:pointer}
+#alert{position:fixed;inset:0;z-index:10;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2vmin}
+#alertTitle{font-size:8vmin;color:var(--gold)}#alertBig{font-size:28vmin;color:var(--green);line-height:1.1}#alertSub{font-size:6vmin}
+/* Larger small text for a P2.5 wall */
+.screen{grid-template-rows:40px 68px 46px minmax(0,1fr) 40px 36px}
+.card{grid-template-rows:32px repeat(6,minmax(0,1fr))}
+.head{font-size:21px}.en{font-size:26px}.en small{font-size:19px}.ta{font-size:26px}
+.count{font-size:23px}.copy{font-size:28px}.ref{font-size:23px}#offline{font-size:22px}.footer{font-size:28px}
+/* Position inside the LED area */
+.screen{left:var(--x,50%);top:var(--y,50%)}
+#alert{right:auto;bottom:auto;width:var(--w,100%);height:var(--h,100%)}
+#alertTitle{font-size:calc(52px*var(--fit,1))}#alertBig{font-size:calc(180px*var(--fit,1))}#alertSub{font-size:calc(34px*var(--fit,1))}
+</style>
+</head>
+<body>
+<button id="fullscreenBtn" title="Shortcut: F">⛶ Fullscreen</button>
+<main class="screen">
+  <div class="top">
+    <svg viewBox="0 0 64 64" fill="none" stroke="#d9b55c" stroke-width="2.4" aria-label="Kaaba"><path d="M12 22L32 12L52 22V52H12V22ZM12 22L32 30L52 22M12 27H52"/><rect x="27" y="34" width="10" height="18"/></svg>
+    <div class="bismillah">بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ</div>
+    <svg viewBox="0 0 64 64" fill="none" stroke="#d9b55c" stroke-width="2.4" aria-label="Masjid an-Nabawi"><path stroke="#49e88a" d="M32 7V16M19 34C19 23.5 25 16 32 16S45 23.5 45 34Z"/><rect x="11" y="34" width="42" height="18"/><path d="M28 52V45C28 42.5 36 42.5 36 45V52"/></svg>
+  </div>
+  <section class="status">
+    <div class="box date" id="hijri">--</div>
+    <div class="box mono clock"><span id="clock">--:--</span><small id="ampm">--</small></div>
+    <div class="box date" id="greg">--</div>
+  </section>
+  <section class="box count">NEXT IQAMAH <span id="countdownPrayer">--</span><span class="mono" id="countdownTime">--:--:--</span> TIME REMAINING</section>
+  <section class="tables"><div class="card" id="leftTable"></div><div class="card" id="rightTable"></div></section>
+  <section class="box info"><div class="viewport"><div id="track"></div></div><span id="offline">● OFFLINE</span></section>
+  <footer class="box footer" id="footer"></footer>
+</main>
+<div id="alert"><div id="alertTitle"></div><div id="alertBig"></div><div id="alertSub"></div></div>
+<script>
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyz0kl9jDbZpSBAB5PnteZ2SYnaDMTfYtkzCnteC-m3obJpzrJuCF3Sr13FQAS3iB16jw/exec";
+const COUNTDOWN_MIN = 2;  // full-screen countdown before Iqamah
+const SILENT_MIN = 10;    // "silence your phone" screen after Iqamah
+const CACHE = "athoor_sheet_data";
+
+function P(id, name, ta, azan, iqamah, period, color) { return { id, name, ta, azan, iqamah, period, color: color || "led-green" }; }
+function O(id, name, sub, ta, time, color) { return { id, name, sub, ta, time, color: color || "led-green" }; }
+const data = {
+  prayers: [
+    P("FAJR","FAJR","ஃபஜ்ர்","6:10","6:15","AM"), P("ZUHAR","ZUHAR","லுஹர்","1:30","1:35","PM"),
+    P("ASR","ASR","அஸ்ர்","4:55","5:00","PM"), P("MAGRIB","MAGRIB","மக்ரிப்","6:06","6:08","PM"),
+    P("ISHA","ISHA'","இஷா","7:45","7:50","PM","led-amber"), P("JUMAH","JUM'AH","ஜும்ஆ","12:40","12:45","PM","led-white")
+  ],
+  others: [
+    O("TULU","TULU'","start","துலுஉ","6:41","led-red"), O("ZAWAL","ZAWAL","end","ஜவால்","12:22","led-red"),
+    O("GURUB","GURUB","end","குரூப்","6:03","led-red"), O("SAHR","SAHR","","சஹர்","5:27"),
+    O("IFTAR","IFTAR","","இஃப்தார்","6:03"), O("TOMORROW","TOMORROW","","நாளை","6:15")
+  ],
+  announcement: "",
+  hijriOffset: 0,
+  footer: "திப்பு சுல்தான் ஜாமியா மஸ்ஜித், ஆத்தூர் (சேலம்)"
+};
+
+const $ = id => document.getElementById(id);
+const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
+const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} };
+const esc = v => String(v).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";");
+const pad = n => String(n).padStart(2, "0");
+let ayah = null, tickerText = "", nextId = "";
+
+// Add ?w=640&h=384 to the address to draw at that size in the top-left corner
+function fit() {
+  const q = new URLSearchParams(location.search);
+  const w = Number(q.get("w")) || innerWidth, h = Number(q.get("h")) || innerHeight;
+  const fixed = q.has("w") && q.has("h");
+  const W = fixed ? w / devicePixelRatio : w, H = fixed ? h / devicePixelRatio : h;
+  const set = (k, v) => document.documentElement.style.setProperty(k, v);
+  set("--fit", Math.min(W / 1000, H / 600));
+  set("--x", W / 2 + "px"); set("--y", H / 2 + "px");
+  set("--w", W + "px"); set("--h", H + "px");
+}
+
+// Friday uses Jumu'ah in place of Zuhar
+function prayersFor(date) {
+  const skip = date.getDay() === 5 ? "ZUHAR" : "JUMAH";
+  return data.prayers.filter(p => p.id !== skip);
+}
+function timeOn(day, p) {
+  const m = String(p.iqamah).trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  const t = new Date(day);
+  t.setHours(Number(m[1]) % 12 + (p.period === "PM" ? 12 : 0), Number(m[2]), 0, 0);
+  return t;
+}
+function nextIqamah(now) {
+  for (let offset = 0; offset < 2; offset++) {
+    const day = new Date(now); day.setDate(day.getDate() + offset);
+    const list = prayersFor(day).map(p => ({ p, t: timeOn(day, p) })).filter(x => x.t && x.t > now).sort((a, b) => a.t - b.t);
+    if (list.length) return list[0];
+  }
+}
+
+function updateAlert(now) {
+  let title = "", big = "", sub = "";
+  prayersFor(now).forEach(p => {
+    const t = timeOn(now, p);
+    if (!t) return;
+    const left = Math.ceil((t - now) / 1000);
+    if (left > 0 && left <= COUNTDOWN_MIN * 60) {
+      title = p.name + " IQAMAH • " + p.ta;
+      big = Math.floor(left / 60) + ":" + pad(left % 60);
+      sub = "ஸஃப்களை நேராக்குங்கள் • Straighten the rows";
+    } else if (left <= 0 && left > -SILENT_MIN * 60) {
+      title = p.name + " • " + p.ta;
+      big = "📵";
+      sub = "கைபேசியை அணைக்கவும் • Please silence your phone";
+    }
+  });
+  $("alertTitle").textContent = title;
+  $("alertBig").textContent = big;
+  $("alertSub").textContent = sub;
+  $("alert").style.display = title ? "flex" : "none";
+}
+
+function tick() {
+  const now = new Date();
+  $("clock").textContent = (now.getHours() % 12 || 12) + ":" + pad(now.getMinutes());
+  $("ampm").textContent = now.getHours() >= 12 ? "PM" : "AM";
+  const format = { day: "numeric", month: "short", year: "numeric" };
+  $("greg").textContent = new Intl.DateTimeFormat("en-GB", format).format(now);
+  const h = new Date(now); h.setDate(h.getDate() + Number(data.hijriOffset || 0));
+  $("hijri").textContent = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" })
+    .format(h).replace(/\s*AH$/, "");
+
+  const next = nextIqamah(now);
+  nextId = next ? next.p.id : "";
+  if (next) {
+    const s = Math.ceil((next.t - now) / 1000);
+    $("countdownPrayer").textContent = next.p.name;
+    $("countdownTime").textContent = pad(Math.floor(s / 3600)) + ":" + pad(Math.floor(s / 60) % 60) + ":" + pad(s % 60);
+  }
+  document.querySelectorAll("[data-id]").forEach(row => row.classList.toggle("next", row.dataset.id === nextId));
+  $("offline").style.display = navigator.onLine ? "none" : "inline";
+  updateAlert(now);
+  ticker();
+}
+
+function render() {
+  $("leftTable").innerHTML = '<div class="row left head"><span></span><span>AZAN</span><span>IQAMAH</span><span class="ta">தொழுகை</span></div>' +
+    data.prayers.map(p => `<div class="row left" data-id="${p.id}"><div class="en">${p.name}</div><div class="pill led-blue">${esc(p.azan)}</div><div class="pill ${p.color}">${esc(p.iqamah)}</div><div class="ta">${p.ta}</div></div>`).join("");
+  $("rightTable").innerHTML = '<div class="row right head"><span></span><span>TIME</span><span class="ta">நேரம்</span></div>' +
+    data.others.map(o => `<div class="row right"><div class="en">${o.name}<small>${o.sub}</small></div><div class="pill ${o.color}">${esc(o.time)}</div><div class="ta">${o.ta}</div></div>`).join("");
+  $("footer").textContent = data.footer;
+  tick();
+}
+
+// Rebuilds the scrolling line only when its content changes
+function ticker() {
+  let text = data.announcement && data.announcement !== "ANNOUNCEMENTS & NOTICES" ? data.announcement : "மஸ்ஜித் அறிவிப்புகள்";
+  const jumah = data.prayers.find(p => p.id === "JUMAH");
+  if (new Date().getDay() === 5) text += "  •  ஜும்ஆ முபாரக் • JUMU'AH MUBARAK • ADHAN " + jumah.azan + " PM • IQAMAH " + jumah.iqamah + " PM";
+  let html = "<span>" + esc(text) + "</span>";
+  if (ayah) html += `<span>•</span><span class="ayah">${esc(ayah.tamil)}</span><span class="ref">(${esc(ayah.surahName)} ${ayah.surah}:${ayah.ayah})</span>`;
+  if (html === tickerText) return;
+  tickerText = html;
+  $("track").innerHTML = `<span class="copy">${html}</span><span class="copy">${html}</span>`;
+  $("track").style.animationDuration = Math.max(22, $("track").firstChild.offsetWidth / 45) + "s";
+}
+
+async function loadAyah() {
+  const today = new Date().toDateString();
+  ayah = read("athoor_latest_daily_ayah");
+  if (ayah && ayah.day === today) return ticker();
+  try {
+    const a = (await (await fetch("https://api.alquran.cloud/v1/ayah/random", { cache: "no-store" })).json()).data;
+    const url = "https://quranenc.com/api/v1/translation/aya/tamil_omar/" + a.surah.number + "/" + a.numberInSurah + "?without_footnotes_symbols=1";
+    const tamil = (await (await fetch(url, { cache: "no-store" })).json()).result.translation;
+    if (!tamil) throw new Error("No translation");
+    ayah = { day: today, tamil, surah: a.surah.number, ayah: a.numberInSurah, surahName: a.surah.englishName };
+    save("athoor_latest_daily_ayah", ayah);
+  } catch (e) {}
+  ticker();
+}
+
+function apply(remote) {
+  if (!remote) return;
+  data.prayers.forEach(p => {
+    const r = remote[p.id];
+    if (r && r.azan) p.azan = r.azan;
+    if (r && r.iqamah) p.iqamah = r.iqamah;
+  });
+  data.others.forEach(o => { if (remote[o.id] && remote[o.id].azan) o.time = remote[o.id].azan; });
+  if (remote.ANNOUNCEMENT) data.announcement = String(remote.ANNOUNCEMENT.azan || "").trim();
+  if (remote.HIJRI_OFFSET) data.hijriOffset = Number(remote.HIJRI_OFFSET.azan || 0);
+  if (remote.FOOTER && remote.FOOTER.azan) data.footer = remote.FOOTER.azan;
+  render();
+}
+
+async function sync() {
+  try {
+    const remote = await (await fetch(SCRIPT_URL + "?t=" + Date.now(), { cache: "no-store" })).json();
+    apply(remote);
+    save(CACHE, remote);
+  } catch (e) {}
+}
+
+$("fullscreenBtn").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.addEventListener("keydown", e => { if (e.key.toLowerCase() === "f") $("fullscreenBtn").click(); });
+
+// Hide the button and cursor after 3 seconds without movement
+let idle;
+function wake() {
+  $("fullscreenBtn").style.display = "block";
+  document.body.style.cursor = "default";
+  clearTimeout(idle);
+  idle = setTimeout(() => { $("fullscreenBtn").style.display = "none"; document.body.style.cursor = "none"; }, 3000);
+}
+["mousemove", "mousedown", "keydown", "touchstart"].forEach(name => document.addEventListener(name, wake));
+
+addEventListener("resize", fit);
+addEventListener("online", () => { sync(); loadAyah(); });
+fit(); wake(); render(); apply(read(CACHE)); loadAyah(); sync();
+setInterval(tick, 1000);
+setInterval(sync, 10000);
+setInterval(loadAyah, 3600000);
+</script>
+</body>
+</html>
